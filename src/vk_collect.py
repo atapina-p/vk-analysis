@@ -67,7 +67,7 @@ def authorize():
         "code": result["code"], "code_verifier": verifier,
         "redirect_uri": REDIRECT_URI, "device_id": result["device_id"],
         "state": state,
-    }, timeout=15)
+    }, timeout=(10, 45))
     response.raise_for_status()
     token = response.json().get("access_token")
     if not token:
@@ -228,31 +228,19 @@ def main():
                         continue
 
                     try:
-                        response = requests.get(photo_url, timeout=20)
-                        response.raise_for_status()
-                        content_type = response.headers.get("Content-Type", "").lower()
-                        if "image/jpeg" in content_type:
-                            extension = ".jpg"
-                        elif "image/png" in content_type:
-                            extension = ".png"
-                        elif "image/webp" in content_type:
-                            extension = ".webp"
-                        else:
-                            print("  Неизвестный формат изображения, пропускаем")
-                            continue
                         user_folder.mkdir(parents=True, exist_ok=True)
-                        existing_file = None
+                        file_path = None
                         for extension in [".jpg", ".png", ".webp"]:
                             path = user_folder / f"{filename}{extension}"
                             if path.exists():
-                                existing_file = path
+                                file_path = path
                                 break
-                        if existing_file:
-                            file_path = existing_file
-                        else:
-                            response = requests.get(photo_url, timeout=20)
+                        if file_path is None:
+                            response = requests.get(photo_url, timeout=(10, 30))
                             response.raise_for_status()
-                            content_type = response.headers.get("Content-Type", "").lower()
+                            content_type = response.headers.get(
+                                "Content-Type", ""
+                            ).lower()
                             if "image/jpeg" in content_type:
                                 extension = ".jpg"
                             elif "image/png" in content_type:
@@ -260,9 +248,12 @@ def main():
                             elif "image/webp" in content_type:
                                 extension = ".webp"
                             else:
+                                print("Неизвестный формат изображения")
                                 continue
                             file_path = user_folder / f"{filename}{extension}"
                             file_path.write_bytes(response.content)
+
+                        # Записываем информацию о фотографии в CSV
                         saved_photos.add(photo_key)
                         relative_path = file_path.relative_to(DATA_DIR)
                         photo_rows.append({
@@ -274,8 +265,11 @@ def main():
                     except requests.RequestException as error:
                         print("Не удалось скачать фотографию:", error)
         except (RuntimeError, requests.RequestException) as error:
-            print("  Стена недоступна:", error)
+            print("Стена недоступна:", error)
             row["wall_status"] = "недоступна"
+
+        rows.append(row)
+
         print(f"Пользователь {user_id}: готов")
 
     # Три независимых источника данных, связь между ними — user_id и post_id.
