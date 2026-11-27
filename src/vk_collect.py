@@ -16,8 +16,9 @@ import requests
 
 # Настройки
 CLIENT_ID = "54884850"
-USER_IDS = ["zyatmsk", "ludina00", "andreylenkov", "plliins", "id599746202",
-            "myatttaaaa", "snordy", "julia_brilliantova", "dia_naa_m", "hakayamak"]  # Профили участников исследования
+USER_IDS = ["greengaz", "zyatmsk", "hakayamak", "id1234608", "bogdanovfv1664", "novomakes",
+            "pechenu", "id346424755", "kristoferteleradiolove", "id3398882", "rdtkachev",
+            "ryzhiy_negodyay", "id62342812", "sperber85"]  # Профили участников исследования
 POSTS_LIMIT = 30
 REDIRECT_URI = "http://localhost"
 VERSION = "5.199"
@@ -25,17 +26,6 @@ VERSION = "5.199"
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 PHOTOS_DIR = DATA_DIR / "photos"
-
-# Темы определяем по наличию характерных слов.
-TOPICS = {
-    "образование": ["университет", "учеб", "экзамен", "лекци", "студент"],
-    "программирование": ["python", "програм", "алгоритм", "разработ", "код"],
-    "спорт": ["спорт", "велосипед", "трениров", "бег", "фитнес"],
-    "путешествия": ["путешеств", "поездк", "поход", "отпуск", "туризм"],
-    "музыка": ["музык", "концерт", "гитар", "песн", "альбом"],
-    "книги": ["книг", "чита", "литератур", "роман"],
-}
-
 
 def authorize():
     """Авторизация VK ID: браузер -> код -> пользовательский токен."""
@@ -123,7 +113,7 @@ def main():
         "city", "country", "home_town", "occupation", "universities",
         "interests", "activities", "music", "movies", "books", "games",
         "about", "status", "wall_status", "wall_total", "posts_loaded",
-        "post_topics", "photo_count", "video_count", "other_attachments"
+        "photo_count", "video_count", "other_attachments"
     ]
     fields = (
         "screen_name,bdate,city,country,home_town,occupation,education,universities,"
@@ -131,8 +121,7 @@ def main():
     )
 
     for user_id in USER_IDS:
-        print("\n" + "=" * 65)
-        print("VK ID:", user_id)
+        print(f"Обрабатывается пользователь: {user_id}")
         try:
             users = vk("users.get", token, user_ids=str(user_id), fields=fields)
             if not users:
@@ -143,7 +132,7 @@ def main():
             print("Анкета недоступна:", error)
             continue
 
-        features = []
+
         first_name = user.get("first_name", "")
         last_name = user.get("last_name", "")
         name = f"{first_name} {last_name}".strip()
@@ -155,13 +144,9 @@ def main():
             "last_name": last_name,
             "profile_url": "https://vk.com/" + str(user.get("screen_name") or f"id{user_id}"),
         })
-        print("Имя:", first_name)
-        print("Фамилия:", last_name)
-        features.extend([f"Имя: {first_name}", f"Фамилия: {last_name}"])
-        print("Ссылка: https://vk.com/" + str(user.get("screen_name") or f"id{user_id}"))
+
 
         # Анкета
-        print("\nАНКЕТА:")
         profile_fields = [
             ("bdate", "Дата рождения"),
             ("city", "Город"), ("country", "Страна"),
@@ -175,38 +160,22 @@ def main():
         for key, label in profile_fields:
             item = text(user.get(key))
             if item:
-                print(f"  {label}: {item}")
-                features.append(f"{label}: {item} (анкета)")
                 row[key] = item
 
         university_names = []
         for university in user.get("universities") or []:
             university_name = university.get("name", "")
             if university_name:
-                print("  Университет:", university_name)
-                features.append(f"Университет: {university_name} (анкета)")
                 university_names.append(university_name)
         row["universities"] = ", ".join(dict.fromkeys(university_names))
 
         # Стена
-        print("\nПУБЛИКАЦИИ:")
         try:
             wall = vk("wall.get", token, owner_id=user["id"], count=POSTS_LIMIT)
             posts = wall.get("items", [])
             row["wall_status"] = "доступна"
             row["wall_total"] = wall.get("count", "")
             row["posts_loaded"] = len(posts)
-            print(f"  VK сообщает записей: {wall.get('count', '?')}")
-            print(f"  Загружено записей: {len(posts)}")
-            features.append(f"Загружено публикаций: {len(posts)}")
-            all_text = " ".join(post.get("text", "") for post in posts).lower()
-            topics = [topic for topic, stems in TOPICS.items()
-                      if any(stem in all_text for stem in stems)]
-            print("  Темы:", ", ".join(topics) if topics else "не определены словарём")
-            if topics:
-                features.append("Темы публикаций: " + ", ".join(topics))
-            row["post_topics"] = ", ".join(topics)
-
             attachments = Counter(
                 attachment.get("type", "unknown")
                 for post in posts for attachment in post.get("attachments", [])
@@ -219,13 +188,9 @@ def main():
             )
             if attachments:
                 summary = ", ".join(f"{kind}: {count}" for kind, count in attachments.items())
-                print("  Вложения:", summary)
-                features.append("Вложения: " + summary)
 
-            # Сохраняем исходные тексты отдельно: одна строка — один пост.
-            # Не удаляем переносы строк: модуль csv корректно сохранит их в ячейке.
+            # Сохраняем исходные тексты отдельно
             saved_photos = set()
-            photo_number = 0
             user_folder = PHOTOS_DIR / str(user["id"])
             for index, post in enumerate(posts, 1):
                 post_id = post["id"]
@@ -243,8 +208,6 @@ def main():
                     "text": content
                 })
 
-                print(f"  Пост {index} ({date}): " f"{content[:250] or '[нет текста]'}")
-
                 # Скачиваем только фотографии, прикреплённые к этим постам.
                 for attachment in post.get("attachments", []):
                     if attachment.get("type") != "photo":
@@ -252,6 +215,7 @@ def main():
                     photo = attachment.get("photo", {})
                     photo_id = photo.get("id")
                     owner_id = photo.get("owner_id")
+                    filename = f"{owner_id}_{photo_id}"
                     photo_key = (owner_id, photo_id)
                     if photo_key in saved_photos:
                         continue
@@ -277,10 +241,28 @@ def main():
                             print("  Неизвестный формат изображения, пропускаем")
                             continue
                         user_folder.mkdir(parents=True, exist_ok=True)
-                        photo_number += 1
-                        file_path = user_folder / f"{photo_number}{extension}"
-                        with open(file_path, "wb") as file:
-                            file.write(response.content)
+                        existing_file = None
+                        for extension in [".jpg", ".png", ".webp"]:
+                            path = user_folder / f"{filename}{extension}"
+                            if path.exists():
+                                existing_file = path
+                                break
+                        if existing_file:
+                            file_path = existing_file
+                        else:
+                            response = requests.get(photo_url, timeout=20)
+                            response.raise_for_status()
+                            content_type = response.headers.get("Content-Type", "").lower()
+                            if "image/jpeg" in content_type:
+                                extension = ".jpg"
+                            elif "image/png" in content_type:
+                                extension = ".png"
+                            elif "image/webp" in content_type:
+                                extension = ".webp"
+                            else:
+                                continue
+                            file_path = user_folder / f"{filename}{extension}"
+                            file_path.write_bytes(response.content)
                         saved_photos.add(photo_key)
                         relative_path = file_path.relative_to(DATA_DIR)
                         photo_rows.append({
@@ -289,17 +271,12 @@ def main():
                             "photo_id": photo_id,
                             "file_path": relative_path.as_posix()
                         })
-                        print("  Фото сохранено:", relative_path)
                     except requests.RequestException as error:
                         print("Не удалось скачать фотографию:", error)
         except (RuntimeError, requests.RequestException) as error:
             print("  Стена недоступна:", error)
             row["wall_status"] = "недоступна"
-            features.append("Стена: недоступна")
-
-        feature_text = " | ".join(features)
-        rows.append(row)
-        print("\nИТОГОВАЯ СТРОКА ПРИЗНАКОВ:\n", feature_text)
+        print(f"Пользователь {user_id}: готов")
 
     # Три независимых источника данных, связь между ними — user_id и post_id.
     for filename, headers, data in [
