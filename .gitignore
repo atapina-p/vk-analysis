@@ -10,8 +10,9 @@ data/
 users.csv
 posts.csv
 photos.csv
-vk_features.csv
 post_features.csv
+image_ocr_paddle.csv
+image_features_siglip.csv
 photos/
 
 .env

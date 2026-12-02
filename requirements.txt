@@ -1,4 +1,16 @@
+# VK API и обработка данных
 requests
 pandas
+
+# Анализ текстов
 sentence-transformers
 natasha
+
+# Анализ изображений SigLIP 2
+torch
+transformers
+Pillow
+
+# Распознавание русского текста
+paddlepaddle>=3.0,<4.0
+paddleocr>=3.0,<4.0
