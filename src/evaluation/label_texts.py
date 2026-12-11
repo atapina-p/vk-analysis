@@ -4,15 +4,15 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from text_analysis import TOPICS
+from src.analysis.text_analysis import TOPICS
 
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-POSTS_FILE = DATA_DIR / "posts.csv"
-SAMPLE_FILE = DATA_DIR / "text_sample.csv"
-LABELS_FILE = DATA_DIR / "text_labels.csv"
+POSTS_FILE = DATA_DIR / "raw" / "posts.csv"
+SAMPLE_FILE = DATA_DIR / "samples" / "text_sample.csv"
+LABELS_FILE = DATA_DIR / "labels" / "text_labels.csv"
 
 SAMPLE_SIZE = 50
 RANDOM_STATE = 42

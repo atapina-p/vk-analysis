@@ -6,7 +6,8 @@
 from pathlib import Path
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_DIR / "data"
 KEYS = ["user_id", "post_id"]
 FIELDS = {
     "Темы (MiniLM)": ("true_topics", "topics"),
@@ -84,8 +85,8 @@ def evaluate(labels, predictions, keys=KEYS):
 
 
 def main():
-    labels = load_csv("text_labels.csv", KEYS + [v[0] for v in FIELDS.values()])
-    features = load_csv("post_features.csv", KEYS + [v[1] for v in FIELDS.values()])
+    labels = load_csv("labels/text_labels.csv", KEYS + [v[0] for v in FIELDS.values()])
+    features = load_csv("features/post_features.csv", KEYS + [v[1] for v in FIELDS.values()])
     joined = evaluate(labels, features)
     if joined.empty:
         print("Нет совпадающих публикаций. Проверь user_id и post_id.")
@@ -98,7 +99,7 @@ def main():
             as_set(a) == as_set(b) for a, b in zip(joined[truth], joined[pred])
         ]
 
-    output = DATA_DIR / "text_evaluation.csv"
+    output = DATA_DIR / "evaluation" / "text_evaluation.csv"
     joined.to_csv(output, sep=";", index=False, encoding="utf-8-sig")
     print(f"\nСравнение построчно: {output}")
 

@@ -9,7 +9,8 @@ import pandas as pd
 
 from evaluate_texts import FIELDS, print_metrics, score_labels
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_DIR / "data"
 KEYS = ["user_id", "post_id", "photo_id"]
 
 
@@ -88,17 +89,13 @@ def evaluate_recognition(joined):
 
 
 def main():
-    labels = read_csv("ocr_labels.csv", KEYS + ["true_text"] + [v[0] for v in FIELDS.values()])
-
-    # 1. Проверяем качество самого PaddleOCR.
-    raw_ocr = read_csv("image_ocr_paddle.csv", KEYS + ["ocr_text"])
+    labels = read_csv("labels/ocr_labels.csv", KEYS + ["true_text"] + [v[0] for v in FIELDS.values()])
+    raw_ocr = read_csv("features/image_ocr_paddle.csv", KEYS + ["ocr_text"])
     raw_ocr = raw_ocr[KEYS + ["ocr_text"]]
     recognition = matched_only(labels, raw_ocr, "PaddleOCR")
     if not recognition.empty:
         evaluate_recognition(recognition)
-
-    # 2. Проверяем MiniLM и Natasha на реальных результатах PaddleOCR.
-    features = read_csv("ocr_features.csv", KEYS + [v[1] for v in FIELDS.values()])
+    features = read_csv("features/ocr_features.csv", KEYS + [v[1] for v in FIELDS.values()])
     features = features[KEYS + [v[1] for v in FIELDS.values()] + (["nlp_analyzed"] if "nlp_analyzed" in features else [])]
     joined = matched_only(labels, features, "MiniLM и Natasha после OCR")
     if joined.empty:
@@ -113,7 +110,7 @@ def main():
     for name, (truth, prediction) in FIELDS.items():
         print_metrics(name, score_labels(joined, truth, prediction))
 
-    output = DATA_DIR / "ocr_text_evaluation.csv"
+    output = DATA_DIR / "evaluation" / "ocr_text_evaluation.csv"
     joined.to_csv(output, sep=";", index=False, encoding="utf-8-sig")
     print(f"\nСравнение построчно: {output}")
 

@@ -5,11 +5,11 @@ from PIL import Image, UnidentifiedImageError
 from transformers import pipeline
 
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "photo_sample.csv"
-OUTPUT_FILE = DATA_DIR / "image_features_siglip.csv"
+INPUT_FILE = DATA_DIR / "samples" / "photo_sample.csv"
+OUTPUT_FILE = DATA_DIR / "features" / "image_features_siglip.csv"
 
 MODEL_NAME = "google/siglip2-base-patch16-224"
 TOP_K = 3

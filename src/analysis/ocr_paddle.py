@@ -3,11 +3,11 @@ import pandas as pd
 from paddleocr import PaddleOCR
 from PIL import Image, ImageOps
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "photo_sample.csv"
-OUTPUT_FILE = DATA_DIR / "image_ocr_paddle.csv"
+INPUT_FILE = DATA_DIR / "samples" / "photo_sample.csv"
+OUTPUT_FILE = DATA_DIR / "features" / "image_ocr_paddle.csv"
 
 PHOTO_LIMIT = None
 MIN_CONFIDENCE = 0.5

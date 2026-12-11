@@ -4,12 +4,12 @@ from sklearn.metrics import precision_score, recall_score, f1_score
 from sklearn.preprocessing import MultiLabelBinarizer
 
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-LABELS_FILE = DATA_DIR / "image_labels.csv"
-PREDICTIONS_FILE = DATA_DIR / "image_features_siglip.csv"
-OUTPUT_FILE = DATA_DIR / "image_evaluation.csv"
+LABELS_FILE = DATA_DIR / "labels" / "image_labels.csv"
+PREDICTIONS_FILE = DATA_DIR / "features" / "image_features_siglip.csv"
+OUTPUT_FILE = DATA_DIR / "evaluation" / "image_evaluation.csv"
 
 KEYS = ["user_id", "post_id", "photo_id"]
 

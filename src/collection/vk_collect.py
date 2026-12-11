@@ -21,13 +21,15 @@ POSTS_LIMIT = 30
 REDIRECT_URI = "http://localhost"
 VERSION = "5.199"
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
+RAW_DIR = DATA_DIR / "raw"
 PHOTOS_DIR = DATA_DIR / "photos"
+
 
 USER_IDS = [
     line.strip()
-    for line in (DATA_DIR / "user_ids.txt").read_text(
+    for line in (DATA_DIR / "private" / "user_ids.txt").read_text(
         encoding="utf-8"
     ).splitlines()
     if line.strip()
@@ -107,7 +109,7 @@ def text(value):
 def main():
     token = authorize()
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
 
     rows = []
@@ -284,7 +286,7 @@ def main():
         ("posts.csv", ["user_id", "post_id", "date", "text"], post_rows),
         ("photos.csv", ["user_id", "post_id", "photo_id", "file_path"], photo_rows),
     ]:
-        with open(DATA_DIR / filename, "w", encoding="utf-8-sig", newline="") as file:
+        with open(RAW_DIR / filename, "w", encoding="utf-8-sig", newline="") as file:
             writer = csv.DictWriter(file, fieldnames=headers, delimiter=";")
             writer.writeheader()
             writer.writerows(data)

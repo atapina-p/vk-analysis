@@ -9,11 +9,11 @@ from natasha import Doc, NewsEmbedding, NewsNERTagger, Segmenter
 from sentence_transformers import SentenceTransformer
 from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "text_sample.csv"
-OUTPUT_FILE = DATA_DIR / "post_features.csv"
+INPUT_FILE = DATA_DIR / "raw" / "posts.csv"
+OUTPUT_FILE = DATA_DIR / "features" / "post_features.csv"
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 MIN_SIMILARITY = 0.40
 MAX_TOPICS = 5

@@ -1,11 +1,11 @@
 from pathlib import Path
 import pandas as pd
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "photos.csv"
-OUTPUT_FILE = DATA_DIR / "photo_sample.csv"
+INPUT_FILE = DATA_DIR / "raw" / "photos.csv"
+OUTPUT_FILE = DATA_DIR / "samples" / "photo_sample.csv"
 
 SAMPLE_SIZE = 50
 RANDOM_STATE = 42

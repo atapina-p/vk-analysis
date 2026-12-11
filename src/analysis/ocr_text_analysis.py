@@ -2,7 +2,7 @@ from pathlib import Path
 import pandas as pd
 from natasha import Segmenter, NewsEmbedding, NewsNERTagger
 from sentence_transformers import SentenceTransformer
-from text_analysis import (
+from src.analysis.text_analysis import (
     TOPICS,
     MODEL_NAME,
     MIN_SIMILARITY,
@@ -10,11 +10,11 @@ from text_analysis import (
     find_entities
 )
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "image_ocr_paddle.csv"
-OUTPUT_FILE = DATA_DIR / "ocr_features.csv"
+INPUT_FILE = DATA_DIR / "features" / "image_ocr_paddle.csv"
+OUTPUT_FILE = DATA_DIR / "features" / "ocr_features.csv"
 
 MIN_TEXT_LENGTH = 5
 
