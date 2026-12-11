@@ -2,23 +2,30 @@
 venv/
 
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 
 .idea/
+.vscode/
+.DS_Store
+Thumbs.db
 
-data/
-users.csv
-posts.csv
-photos.csv
-post_features.csv
-image_ocr_paddle.csv
-image_features_siglip.csv
-photos/
+/data/
+/data_backup/
+/data_*/
+/photos/
+*.csv
+*.xlsx
+user_ids.txt
+
+*token*.json
+*token*.txt
 
 .env
 .env.*
 !.env.example
 *.log
 
-.DS_Store
-Thumbs.db
+.cache/
+models/
+checkpoints/

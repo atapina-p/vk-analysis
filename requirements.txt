@@ -11,6 +11,10 @@ torch
 transformers
 Pillow
 
+# Интерфейс ручной разметки и оценка качества
+streamlit
+scikit-learn
+
 # Распознавание русского текста
 paddlepaddle>=3.0,<4.0
 paddleocr>=3.0,<4.0

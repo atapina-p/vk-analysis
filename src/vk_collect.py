@@ -16,9 +16,7 @@ import requests
 
 # Настройки
 CLIENT_ID = "54884850"
-USER_IDS = ["greengaz", "zyatmsk", "hakayamak", "id1234608", "bogdanovfv1664", "novomakes",
-            "pechenu", "id346424755", "kristoferteleradiolove", "id3398882", "rdtkachev",
-            "ryzhiy_negodyay", "id62342812", "sperber85"]  # Профили участников исследования
+
 POSTS_LIMIT = 30
 REDIRECT_URI = "http://localhost"
 VERSION = "5.199"
@@ -26,6 +24,14 @@ VERSION = "5.199"
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 PHOTOS_DIR = DATA_DIR / "photos"
+
+USER_IDS = [
+    line.strip()
+    for line in (DATA_DIR / "user_ids.txt").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    if line.strip()
+]
 
 def authorize():
     """Авторизация VK ID: браузер -> код -> пользовательский токен."""

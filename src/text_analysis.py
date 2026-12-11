@@ -12,7 +12,7 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "posts.csv"
+INPUT_FILE = DATA_DIR / "text_sample.csv"
 OUTPUT_FILE = DATA_DIR / "post_features.csv"
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 MIN_SIMILARITY = 0.40
@@ -101,7 +101,15 @@ def main():
         raise ValueError(f"В posts.csv необходимы колонки: {sorted(required)}")
 
     posts["text"] = posts["text"].fillna("").astype(str)
-    print("Всего постов:", len(posts))
+
+    total_posts = len(posts)
+
+    posts["text"] = posts["text"].str.strip()
+    posts = posts[posts["text"] != ""].copy()
+    posts = posts.reset_index(drop=True)
+    print("Публикаций с текстом:", len(posts))
+    print("Пустых публикаций:", total_posts - len(posts))
+    print("Всего:", total_posts)
 
     # Загружаем готовые NLP-модели (при первом запуске потребуется интернет)
     print("Загружаем модель для определения тем...")

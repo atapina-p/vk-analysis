@@ -8,13 +8,13 @@ from transformers import pipeline
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "photos.csv"
+INPUT_FILE = DATA_DIR / "photo_sample.csv"
 OUTPUT_FILE = DATA_DIR / "image_features_siglip.csv"
 
 MODEL_NAME = "google/siglip2-base-patch16-224"
 TOP_K = 3
-
-PHOTO_LIMIT = 20
+MIN_SCORE = 0.005
+PHOTO_LIMIT = None
 
 IMAGE_TOPICS = {
     "природа": "a photo of a natural landscape",
@@ -60,10 +60,37 @@ IMAGE_TOPICS = {
     "рисунок": "a digital illustration or drawing"
 }
 
+IMAGE_TOPICS.update({
+    "портрет": "a portrait photograph of a person posing for the camera",
+    "фотосессия": "a professional photoshoot with a person posing",
+    "групповое фото": "a group photo of several people posing together",
+    "пара": "a photograph of two people posing together",
+    "фото с питомцем": "a photograph of a person with their pet",
+
+    "праздник": "a photo of a festive celebration with decorations",
+    "день рождения": "a birthday celebration with a cake and balloons",
+    "Новый год": "a Christmas or New Year celebration with a decorated tree",
+    "свадьба": "a wedding celebration with a bride and groom",
+    "выпускной": "a graduation ceremony with students in graduation gowns",
+
+    "домашняя жизнь": "a casual photograph of everyday life at home",
+    "прогулка": "a person walking outdoors in a park or city",
+    "повседневное фото": "a casual everyday snapshot taken with a phone",
+
+    "вечеринка": "a party with people dancing and celebrating",
+    "фестиваль": "a crowded outdoor festival with people and decorations",
+    "концерт": "a live music concert with performers on stage",
+
+    "коллаж": "a photo collage made of several pictures",
+    "открытка": "a digital greeting card with decorative text",
+    "афиша": "an event poster with printed text and graphics",
+    "скриншот переписки": "a screenshot of a text message conversation"
+})
+
 
 def main():
     if not INPUT_FILE.exists():
-        print("Файл photos.csv не найден!")
+        print("Файл photo_sample.csv не найден!")
         return
 
     photos = pd.read_csv(
@@ -99,29 +126,44 @@ def main():
         try:
             with Image.open(image_path) as img:
                 image = img.convert("RGB")
-
             predictions = classifier(
                 image,
                 candidate_labels=descriptions
             )
-            best_predictions = predictions[:TOP_K]
+            best_prediction = predictions[0]
+            top_category = labels[best_prediction["label"]]
+            top_score = float(best_prediction["score"])
+            accepted_predictions = [
+                prediction
+                for prediction in predictions
+                if prediction["score"] >= MIN_SCORE
+            ]
+            accepted_predictions = accepted_predictions[:TOP_K]
             topics = [
                 labels[prediction["label"]]
-                for prediction in best_predictions
+                for prediction in accepted_predictions
             ]
             scores = [
-                round(prediction["score"], 3)
-                for prediction in best_predictions
+                float(prediction["score"])
+                for prediction in accepted_predictions
             ]
+            topic_detected = len(topics) > 0
+            if topic_detected:
+                classification_status = "classified"
+            else:
+                classification_status = "undetermined"
 
             result_rows.append({
                 "user_id": photo["user_id"],
                 "post_id": photo["post_id"],
                 "photo_id": photo["photo_id"],
                 "file_path": photo["file_path"],
-                "image_topics": ", ".join(topics),
-                "top_score": scores[0],
-                "top_scores": ", ".join(map(str, scores))
+                "image_topics": ", ".join(topics) if topics else "не определена",
+                "top_category": top_category,
+                "top_score": round(top_score, 8),
+                "top_scores": ", ".join(f"{score:.8f}" for score in scores),
+                "topic_detected": topic_detected,
+                "classification_status": classification_status
             })
 
             print(
@@ -132,9 +174,9 @@ def main():
         except (OSError, ValueError, UnidentifiedImageError) as error:
             print("Ошибка обработки:", image_path, error)
     columns = [
-        "user_id", "post_id", "photo_id",
-        "file_path", "image_topics",
-        "top_score", "top_scores"
+        "user_id", "post_id", "photo_id", "file_path",
+        "image_topics", "top_category", "top_score",
+        "top_scores", "topic_detected", "classification_status"
     ]
     result = pd.DataFrame(result_rows, columns=columns)
     result.to_csv(
@@ -143,8 +185,9 @@ def main():
         index=False,
         encoding="utf-8-sig"
     )
-    print("\nАнализ завершён!")
-    print("Обработано фотографий:", len(result))
+    print("Всего изображений:", len(result))
+    print("Тематика определена:", result["topic_detected"].sum())
+    print("Тематика не определена:", (~result["topic_detected"]).sum())
     print("Результат сохранён:", OUTPUT_FILE)
 
 

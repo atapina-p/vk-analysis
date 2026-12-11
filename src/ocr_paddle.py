@@ -1,21 +1,30 @@
 from pathlib import Path
-
 import pandas as pd
 from paddleocr import PaddleOCR
+from PIL import Image, ImageOps
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 
-INPUT_FILE = DATA_DIR / "photos.csv"
+INPUT_FILE = DATA_DIR / "photo_sample.csv"
 OUTPUT_FILE = DATA_DIR / "image_ocr_paddle.csv"
 
-PHOTO_LIMIT = 20  # None для обработки всех фотографий
+PHOTO_LIMIT = None
 MIN_CONFIDENCE = 0.5
+MAX_IMAGE_SIDE = 1280
 
+def prepare_image(image_path):
+    with Image.open(image_path) as image:
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail(
+            (MAX_IMAGE_SIDE, MAX_IMAGE_SIDE),
+            Image.Resampling.LANCZOS
+        )
+        return image.copy()
 
 def main():
     if not INPUT_FILE.exists():
-        print("Файл photos.csv не найден!")
+        print("Файл photo_sample.csv не найден!")
         return
 
     photos = pd.read_csv(
@@ -40,6 +49,9 @@ def main():
         ocr_version="PP-OCRv5",
         device="cpu",
         enable_mkldnn=False,
+        cpu_threads=2,
+        text_detection_model_name="PP-OCRv5_mobile_det",
+        text_recognition_model_name="eslav_PP-OCRv5_mobile_rec",
         use_doc_orientation_classify=False,
         use_doc_unwarping=False,
         use_textline_orientation=False
