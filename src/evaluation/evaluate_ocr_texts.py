@@ -1,13 +1,8 @@
-"""Оценка OCR и последующего MiniLM/Natasha по ручной разметке фото.
-
-Вход: data/ocr_labels.csv, data/image_ocr_paddle.csv, data/ocr_features.csv.
-Выход: консольные метрики и data/ocr_text_evaluation.csv.
-"""
 from pathlib import Path
 import re
 import pandas as pd
+from src.evaluation.evaluate_texts import FIELDS, print_metrics, score_labels
 
-from evaluate_texts import FIELDS, print_metrics, score_labels
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / "data"
@@ -28,19 +23,27 @@ def read_csv(filename, required):
 
 
 def matched_only(labels, predictions, name):
-    combined = labels.merge(predictions, on=KEYS, how="left", indicator=True, validate="one_to_one")
+    combined = labels.merge(
+        predictions,
+        on=KEYS,
+        how="left",
+        indicator=True,
+        validate="one_to_one"
+    )
     absent = (combined["_merge"] == "left_only").sum()
-    print(f"\n{name}: совпало {len(combined) - absent} из {len(labels)} размеченных фото")
     if absent:
-        print(f"ВНИМАНИЕ: {absent} фото ещё не обработаны; они НЕ считаются отказами модели.")
-    return combined.loc[combined["_merge"] == "both"].drop(columns="_merge").copy()
+        print(
+            f"ВНИМАНИЕ: {absent} фото ещё не обработаны; "
+            f"они НЕ считаются отказами модели."
+        )
+    return combined.loc[
+        combined["_merge"] == "both"
+    ].drop(columns="_merge").copy()
 
 
 def normalize_text(text):
-    """Для CER/WER выравниваем пробелы, но оставляем регистр и пунктуацию."""
     value = re.sub(r"\s+", " ", str(text)).strip()
     return "" if value == "[текст не найден]" else value
-
 
 def levenshtein(a, b):
     previous = list(range(len(b) + 1))
@@ -50,32 +53,51 @@ def levenshtein(a, b):
             current.append(min(
                 current[-1] + 1,
                 previous[j] + 1,
-                previous[j - 1] + (ca != cb),
+                previous[j - 1] + (ca != cb)
             ))
         previous = current
     return previous[-1]
 
-
 def evaluate_recognition(joined):
-    chars_errors = chars_total = words_errors = words_total = 0
-    correct_absence = false_text = missed_text = detected_text = 0
+    chars_errors = chars_total = 0
+    words_errors = words_total = 0
+    correct_absence = false_text = 0
+    missed_text = detected_text = 0
+    detected_flags = []
+    exact_flags = []
+    cer_values = []
+    wer_values = []
+
     for truth, prediction in zip(joined["true_text"], joined["ocr_text"]):
-        true, pred = normalize_text(truth), normalize_text(prediction)
+        true = normalize_text(truth)
+        pred = normalize_text(prediction)
+        detected_flags.append(bool(true) == bool(pred))
+        exact_flags.append(true == pred)
         if not true:
             if pred:
                 false_text += 1
             else:
                 correct_absence += 1
+            cer_values.append(float("nan"))
+            wer_values.append(float("nan"))
             continue
         if not pred:
             missed_text += 1
         else:
             detected_text += 1
-        chars_errors += levenshtein(true, pred)
+        char_errors = levenshtein(true, pred)
+        word_errors = levenshtein(true.split(), pred.split())
+        chars_errors += char_errors
         chars_total += len(true)
-        words_errors += levenshtein(true.split(), pred.split())
+        words_errors += word_errors
         words_total += len(true.split())
-
+        cer_values.append(round(char_errors / len(true), 3))
+        wer_values.append(round(word_errors / len(true.split()), 3))
+    joined = joined.copy()
+    joined["text_detected_correctly"] = detected_flags
+    joined["text_exact_match"] = exact_flags
+    joined["text_cer"] = cer_values
+    joined["text_wer"] = wer_values
     print(f"  С текстом, модель нашла текст: {detected_text}")
     print(f"  С текстом, модель пропустила текст: {missed_text}")
     print(f"  Без текста, модель верно отказалась: {correct_absence}")
@@ -83,35 +105,108 @@ def evaluate_recognition(joined):
     if chars_total:
         print(f"  CER: {chars_errors / chars_total:.3f}")
         print(f"  WER: {words_errors / words_total:.3f}")
-        print("  CER/WER рассчитаны только на фото с эталонным текстом.")
     else:
         print("  CER/WER: среди совпавших фото нет эталонного текста.")
+    return joined
 
+def normalize_labels(value):
+    if not str(value).strip():
+        return set()
+    return {
+        label.strip().casefold()
+        for label in re.split(r"[,;]", str(value))
+        if label.strip()
+    }
+
+def add_nlp_match_flags(joined):
+    joined = joined.copy()
+    for name, (truth_col, pred_col) in FIELDS.items():
+        true_sets = joined[truth_col].apply(normalize_labels)
+        pred_sets = joined[pred_col].apply(normalize_labels)
+        if "Темы" in name:
+            prefix = "topics"
+        elif "PER" in name:
+            prefix = "per"
+        elif "ORG" in name:
+            prefix = "org"
+        elif "LOC" in name:
+            prefix = "loc"
+        else:
+            prefix = name.lower().replace(" ", "_")
+        joined[f"{prefix}_exact_match"] = [
+            true == pred
+            for true, pred in zip(true_sets, pred_sets)
+        ]
+        joined[f"{prefix}_has_match"] = [
+            bool(true & pred)
+            for true, pred in zip(true_sets, pred_sets)
+        ]
+    return joined
 
 def main():
-    labels = read_csv("labels/ocr_labels.csv", KEYS + ["true_text"] + [v[0] for v in FIELDS.values()])
-    raw_ocr = read_csv("features/image_ocr_paddle.csv", KEYS + ["ocr_text"])
+    labels = read_csv(
+        "labels/ocr_labels.csv",
+        KEYS + ["true_text"] + [v[0] for v in FIELDS.values()]
+    )
+    raw_ocr = read_csv(
+        "features/image_ocr_paddle.csv",
+        KEYS + ["ocr_text"]
+    )
     raw_ocr = raw_ocr[KEYS + ["ocr_text"]]
-    recognition = matched_only(labels, raw_ocr, "PaddleOCR")
+    recognition = matched_only(
+        labels, raw_ocr, "PaddleOCR"
+    )
     if not recognition.empty:
-        evaluate_recognition(recognition)
-    features = read_csv("features/ocr_features.csv", KEYS + [v[1] for v in FIELDS.values()])
-    features = features[KEYS + [v[1] for v in FIELDS.values()] + (["nlp_analyzed"] if "nlp_analyzed" in features else [])]
-    joined = matched_only(labels, features, "MiniLM и Natasha после OCR")
+        recognition = evaluate_recognition(recognition)
+    features = read_csv(
+        "features/ocr_features.csv",
+        KEYS + [v[1] for v in FIELDS.values()]
+    )
+    feature_columns = (
+        KEYS
+        + [v[1] for v in FIELDS.values()]
+        + (["nlp_analyzed"] if "nlp_analyzed" in features else [])
+    )
+    features = features[feature_columns]
+    joined = matched_only(
+        labels, features, "MiniLM и Natasha после OCR"
+    )
     if joined.empty:
         print("Нет совпадающих OCR-текстов для оценки NLP.")
         return
-
     if "nlp_analyzed" in joined:
-        skipped = (joined["nlp_analyzed"].str.casefold() != "true").sum()
-        print(f"  NLP не запускался из-за короткого/пустого OCR-текста: {skipped}")
-        print("  Такие объекты учитываются с пустыми предсказаниями — это качество всей цепочки.")
-
+        skipped = (
+            joined["nlp_analyzed"].str.casefold() != "true"
+        ).sum()
+        print(f"NLP не запускался из-за короткого/пустого OCR-текста: {skipped}")
     for name, (truth, prediction) in FIELDS.items():
-        print_metrics(name, score_labels(joined, truth, prediction))
-
+        print_metrics(
+            name,
+            score_labels(joined, truth, prediction)
+        )
+    joined = add_nlp_match_flags(joined)
+    if not recognition.empty:
+        ocr_columns = KEYS + [
+            "ocr_text",
+            "text_detected_correctly",
+            "text_exact_match",
+            "text_cer",
+            "text_wer"
+        ]
+        joined = joined.merge(
+            recognition[ocr_columns],
+            on=KEYS,
+            how="left",
+            validate="one_to_one"
+        )
     output = DATA_DIR / "evaluation" / "ocr_text_evaluation.csv"
-    joined.to_csv(output, sep=";", index=False, encoding="utf-8-sig")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    joined.to_csv(
+        output,
+        sep=";",
+        index=False,
+        encoding="utf-8-sig"
+    )
     print(f"\nСравнение построчно: {output}")
 
 
