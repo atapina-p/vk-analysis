@@ -21,20 +21,22 @@ python -m pip install -r requirements.txt
 Настройте `CLIENT_ID`, `REDIRECT_URI` и список профилей, для которых есть разрешение на обработку, в `src/vk_collect.py`.
 
 ```powershell
-python src/vk_collect.py
-python src/make_sample.py
-python src/text_analysis.py
-python src/image_analysis.py
-python src/ocr_paddle.py
-python src/ocr_text_analysis.py
+python -m src.collection.vk_collect
+python -m src.utils.make_sample
+python -m src.analysis.text_analysis
+python -m src.analysis.image_analysis
+python -m src.analysis.ocr_paddle
+python -m src.analysis.ocr_text_analysis
 ```
 
 Разметка и оценка:
 
 ```powershell
-python -m streamlit run src/label_images.py
-python -m streamlit run src/label_texts.py
-python src/evaluate_images.py
+python -m streamlit run src/evaluation/label_images.py
+python -m streamlit run src/evaluation/label_texts.py
+python -m src.evaluation.evaluate_images
+python -m src.evaluation.evaluate_ocr_texts
+python -m src.evaluation.evaluate_texts
 ```
 
 Перед запуском проверьте значения `INPUT_FILE`, `PHOTO_LIMIT` и пути выходных CSV в каждом скрипте: классификация изображений и OCR должны использовать одну и ту же зафиксированную выборку (`photo_sample.csv`), если проводится сравнение. Для текстового анализа пустые публикации пропускаются, а исходный `posts.csv` сохраняется без удаления строк.
